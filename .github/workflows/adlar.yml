@@ -1,0 +1,34 @@
+name: Tür adları (Vikiveri)
+
+# Her ayın 3'ünde Vikiveri'deki Türkçe ve İngilizce tür adlarını tazeler, "katalog" sürümüne adlar.json olarak koyar.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 3 * *'
+
+permissions:
+  contents: write
+
+jobs:
+  adlar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Önceki adlar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download katalog -p adlar.json -D uretim/katalog/onceki || true
+      - name: Vikiveri'den adlar
+        working-directory: uretim/katalog
+        run: python adlar.py --onceki onceki/adlar.json | tee adlar.log
+      - name: Sürüm sayfasına yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view katalog || gh release create katalog --title "Türkiye faunası kataloğu" --notes "Vikiveri, Vikipedi (CC BY-SA) ve Wikimedia Commons'tan derlenmiş tür bilgileri."
+          gh release upload katalog uretim/katalog/out/adlar.json --clobber
+          tail -2 uretim/katalog/adlar.log >> "$GITHUB_STEP_SUMMARY"
